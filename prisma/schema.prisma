@@ -1,0 +1,77 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../../generated/prisma"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+}
+
+
+model User {
+  id        Int      @id @default(autoincrement())
+  username  String
+  email     String   @unique
+  boards    Board[]  @relation("BoardMembers")
+  cards     Card[]   @relation("CardAssignedTo")
+  comments  Comment[] @relation("CommentCreatedBy")
+  createdCards Card[] @relation("CardCreatedBy")
+}
+
+model Board {
+  id        Int      @id @default(autoincrement())
+  title     String
+  lists     List[]
+  members   User[]   @relation("BoardMembers")
+}
+
+model List {
+  id        Int      @id @default(autoincrement())
+  name      String
+  position  Int
+  board     Board    @relation(fields: [boardId], references: [id])
+  boardId   Int
+  cards     Card[]
+}
+
+model Card {
+  id          Int      @id @default(autoincrement())
+  title       String
+  description String
+  createdBy   User     @relation("CardCreatedBy", fields: [createdById], references: [id])
+  createdById Int
+  createdAt   DateTime @default(now())
+  dueDate     DateTime?
+  position    Int
+  archivedOn  DateTime?
+  list        List     @relation(fields: [listId], references: [id])
+  listId      Int
+  comments    Comment[]
+  labels      Label[]  @relation("CardLabels")
+  assignedTo  User?    @relation("CardAssignedTo", fields: [assignedToId], references: [id])
+  assignedToId Int?
+}
+
+model Label {
+  id     Int    @id @default(autoincrement())
+  name   String
+  color  String
+  cards  Card[] @relation("CardLabels")
+}
+
+model Comment {
+  id         Int      @id @default(autoincrement())
+  text       String
+  createdAt  DateTime @default(now())
+  createdBy  User     @relation("CommentCreatedBy", fields: [createdById], references: [id])
+  createdById Int
+  card       Card     @relation(fields: [cardId], references: [id])
+  cardId     Int
+}

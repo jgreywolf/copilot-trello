@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Social Media Card</title>
+    <style>
+        body {
+            margin: 0;
+            background: #f6f8fa;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        }
+        .card {
+            width: 1200px;
+            height: 630px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-radius: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 60px;
+            box-sizing: border-box;
+            color: white;
+            position: relative;
+            overflow: hidden;
+        }
+        .card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: url('data:image/svg+xml,<svg width="60" height="60" viewBox="0 0 60 60" xmlns="http://www.w3.org/2000/svg"><g fill="none" fill-rule="evenodd"><g fill="%23ffffff" fill-opacity="0.05"><circle cx="9" cy="9" r="2"/><circle cx="49" cy="49" r="2"/><circle cx="9" cy="49" r="1"/><circle cx="49" cy="9" r="1"/></g></svg>');
+            opacity: 0.3;
+        }
+        .content {
+            flex: 1;
+            z-index: 1;
+        }
+        .title {
+            font-size: 48px;
+            font-weight: bold;
+            margin-bottom: 20px;
+            line-height: 1.2;
+        }
+        .subtitle {
+            font-size: 24px;
+            opacity: 0.9;
+            margin-bottom: 30px;
+        }
+        .tags {
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+        }
+        .tag {
+            background: rgba(255, 255, 255, 0.2);
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: 500;
+        }
+        .visual {
+            width: 400px;
+            height: 400px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            z-index: 1;
+        }
+        .icon {
+            font-size: 80px;
+            margin-bottom: 20px;
+        }
+        .flow {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            margin-top: 20px;
+        }
+        .flow-item {
+            background: rgba(255, 255, 255, 0.2);
+            padding: 15px;
+            border-radius: 10px;
+            text-align: center;
+            font-size: 12px;
+        }
+        .arrow {
+            font-size: 24px;
+            opacity: 0.7;
+        }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <div class="content">
+            <div class="title">Building Production Apps</div>
+            <div class="subtitle">GitHub Copilot + Mermaid Diagrams</div>
+            <div class="tags">
+                <div class="tag">🚀 SvelteKit</div>
+                <div class="tag">📝 TypeScript</div>
+                <div class="tag">🧪 34 Tests</div>
+                <div class="tag">🎯 Production Ready</div>
+            </div>
+        </div>
+        
+        <div class="visual">
+            <div class="icon">🤖📊</div>
+            <div class="flow">
+                <div class="flow-item">
+                    📋<br>
+                    Mermaid<br>
+                    Diagrams
+                </div>
+                <div class="arrow">→</div>
+                <div class="flow-item">
+                    🤖<br>
+                    GitHub<br>
+                    Copilot
+                </div>
+                <div class="arrow">→</div>
+                <div class="flow-item">
+                    ⚡<br>
+                    Trello<br>
+                    Clone
+                </div>
+            </div>
+        </div>
+    </div>
+</body>
+</html>
