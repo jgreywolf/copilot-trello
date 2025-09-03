@@ -1,23 +1,37 @@
-import { supabase } from './supabaseClient';
-import type { Board } from '../client/models/models';
+import type { Board, List } from '../models';
+import type { StorageInterface } from './storage/StorageInterface';
 
-export const boardService = {
+export class BoardService {
+  constructor(private storage: StorageInterface) {}
+
+  async addList(boardId: number, list: List): Promise<void> {
+    // Ensure the list has the correct boardId
+    const listWithBoardId = { ...list, boardId };
+    await this.storage.insert<List>('lists', listWithBoardId);
+  }
+
   async getBoards(): Promise<Board[]> {
-    const { data, error } = await supabase.from('boards').select('*');
-    if (error) throw error;
-    return data || [];
-  },
+    return this.storage.findAll<Board>('boards');
+  }
+
   async getBoard(id: number): Promise<Board | null> {
-    const { data, error } = await supabase.from('boards').select('*').eq('id', id).single();
-    if (error) throw error;
-    return data || null;
-  },
+    return this.storage.findWithRelations<Board>('boards', id, ['lists']);
+  }
+
+  async createBoard(title: string): Promise<Board> {
+    const boardData = {
+      title,
+      lists: [],
+      members: []
+    };
+    return this.storage.insert<Board>('boards', boardData);
+  }
+
   async updateBoard(board: Board): Promise<void> {
-    const { error } = await supabase.from('boards').upsert(board);
-    if (error) throw error;
-  },
+    await this.storage.update<Board>('boards', board.id, board);
+  }
+
   async deleteBoard(id: number): Promise<void> {
-    const { error } = await supabase.from('boards').delete().eq('id', id);
-    if (error) throw error;
-  },
-};
+    await this.storage.delete('boards', id);
+  }
+}

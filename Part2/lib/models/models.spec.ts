@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import type { Card, User, Label } from '$lib/models';
+import type { Card, User, Label } from './index';
 
 describe('Card Model Tests', () => {
   const mockUser: User = {
@@ -19,6 +19,7 @@ describe('Card Model Tests', () => {
     title: 'Test Card',
     description: 'Test Description',
     position: 0,
+    listId: 1,
     createdBy: mockUser,
     createdAt: new Date('2024-01-01'),
     comments: [],

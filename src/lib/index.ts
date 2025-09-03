@@ -2,5 +2,5 @@
 export { default as Modal } from './client/components/Modal.svelte';
 export { default as Card } from './client/components/Card.svelte';
 export { default as List } from './client/components/List.svelte';
-export * from './client/models/models';
+export * from './models';
 // ...existing code...

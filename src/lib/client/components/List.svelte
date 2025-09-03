@@ -1,6 +1,7 @@
 <script lang="ts">
-  import type { List, Card } from '../models/models';
+  import type { List, Card } from '../../models';
   import CardComponent from './Card.svelte';
+  import { parseCardDates, serializeCardDates } from '../utils/dateUtils';
 
   let { 
     list, 
@@ -15,23 +16,19 @@
   let draggedCard = $state<Card | null>(null);
   let dragOverIndex = $state<number | null>(null);
   let isDropZone = $state(false);
+  let showAddCard = $state(false);
+  let newCardTitle = $state('');
+  let showListOptions = $state(false);
+  let isEditingList = $state(false);
+  let editedListName = $state('');
 
   function handleDragStart(event: DragEvent, card: Card) {
     if (event.dataTransfer) {
       draggedCard = card;
       event.dataTransfer.effectAllowed = 'move';
       
-      // Serialize card with proper Date handling
-      const cardData = {
-        ...card,
-        createdAt: card.createdAt.toISOString(),
-        dueDate: card.dueDate?.toISOString(),
-        comments: card.comments.map(comment => ({
-          ...comment,
-          createdAt: comment.createdAt.toISOString()
-        })),
-        archivedOn: card.archivedOn?.toISOString()
-      };
+      // Safely serialize card with proper Date handling
+      const cardData = serializeCardDates(card);
       
       event.dataTransfer.setData('text/plain', JSON.stringify({
         cardId: card.id,
@@ -80,16 +77,7 @@
       // Deserialize card with proper Date objects
       let cardToMove = null;
       if (serializedCard) {
-        cardToMove = {
-          ...serializedCard,
-          createdAt: new Date(serializedCard.createdAt),
-          dueDate: serializedCard.dueDate ? new Date(serializedCard.dueDate) : undefined,
-          comments: serializedCard.comments.map((comment: any) => ({
-            ...comment,
-            createdAt: new Date(comment.createdAt)
-          })),
-          archivedOn: serializedCard.archivedOn ? new Date(serializedCard.archivedOn) : undefined
-        };
+        cardToMove = parseCardDates(serializedCard);
       } else {
         cardToMove = draggedCard;
       }
@@ -121,12 +109,129 @@
     event.preventDefault();
     dragOverIndex = index;
   }
+
+  async function addCard() {
+    if (!newCardTitle.trim()) return;
+    
+    const newCard = {
+      title: newCardTitle.trim(),
+      description: '',
+      listId: list.id,
+      position: list.cards.length,
+      createdAt: new Date(),
+      labels: [],
+      assignedTo: null,
+      dueDate: null,
+      comments: [],
+      archivedOn: null
+    };
+    
+    const response = await fetch(`/api/lists/${list.id}/cards`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(newCard)
+    });
+    
+    if (response.ok) {
+      const createdCard = await response.json();
+      
+      // Convert date strings back to Date objects
+      const parsedCard = parseCardDates(createdCard);
+      
+      list.cards.push(parsedCard);
+      showAddCard = false;
+      newCardTitle = '';
+    }
+  }
+
+  function cancelAddCard() {
+    showAddCard = false;
+    newCardTitle = '';
+  }
+
+  function showOptions() {
+    showListOptions = true;
+  }
+
+  function editList() {
+    isEditingList = true;
+    editedListName = list.name;
+    showListOptions = false;
+  }
+
+  async function saveListName() {
+    if (!editedListName.trim()) return;
+    
+    const updatedList = { ...list, name: editedListName.trim() };
+    const response = await fetch(`/api/lists/${list.id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(updatedList)
+    });
+    
+    if (response.ok) {
+      list.name = editedListName.trim();
+      isEditingList = false;
+    }
+  }
+
+  function cancelEditList() {
+    isEditingList = false;
+    editedListName = '';
+  }
+
+  async function deleteList() {
+    const response = await fetch(`/api/lists/${list.id}`, {
+      method: 'DELETE'
+    });
+    
+    if (response.ok) {
+      // The parent component should handle removing the list from the UI
+      // For now, we'll just hide the options
+      showListOptions = false;
+    }
+  }
 </script>
 
 <div class="list" class:drop-zone={isDropZone} data-testid="list">
   <div class="list-header">
-    <h2>{list.name}</h2>
-    <span class="card-count">{list.cards.length} cards</span>
+    {#if isEditingList}
+      <input 
+        bind:value={editedListName}
+        data-testid="list-title"
+        style="width: 100%; margin-bottom: 0.5em; padding: 0.5em; border: 1px solid #ccc; border-radius: 4px;"
+      />
+      <div>
+        <button 
+          data-testid="save-list"
+          onclick={saveListName}
+          style="margin-right: 0.5em; padding: 0.3em 0.8em; background: #007bff; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 0.8em;"
+        >
+          Save
+        </button>
+        <button 
+          onclick={cancelEditList}
+          style="padding: 0.3em 0.8em; background: #6c757d; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 0.8em;"
+        >
+          Cancel
+        </button>
+      </div>
+    {:else}
+      <div style="display: flex; justify-content: space-between; align-items: center;">
+        <div>
+          <h2>{list.name}</h2>
+          <span class="card-count">{list.cards.length} cards</span>
+        </div>
+        {#if showListOptions}
+          <div class="list-options-menu" style="position: relative;">
+            <button onclick={editList} style="display: block; width: 100%; margin-bottom: 0.5em; padding: 0.5em; background: #f8f9fa; border: 1px solid #ddd; cursor: pointer;">Rename</button>
+            <button data-testid="delete-list" onclick={deleteList} style="display: block; width: 100%; padding: 0.5em; background: #dc3545; color: white; border: none; cursor: pointer;">Delete</button>
+          </div>
+        {:else}
+          <button data-testid="list-options" onclick={showOptions} style="background: none; border: none; cursor: pointer; font-size: 1.2em;">⋯</button>
+        {/if}
+      </div>
+    {/if}
   </div>
   
   <div 
@@ -163,9 +268,35 @@
   </div>
   
   <div class="list-footer">
-    <button class="add-card-btn" onclick={() => console.log('Add card to', list.name)}>
-      + Add a card
-    </button>
+    {#if showAddCard}
+      <div class="add-card-form">
+        <input 
+          bind:value={newCardTitle}
+          data-testid="card-title"
+          placeholder="Enter card title"
+          style="width: 100%; margin-bottom: 0.5em; padding: 0.5em; border: 1px solid #ccc; border-radius: 4px;"
+        />
+        <div>
+          <button 
+            data-testid="save-card"
+            onclick={addCard}
+            style="margin-right: 0.5em; padding: 0.5em 1em; background: #007bff; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 0.9em;"
+          >
+            Add Card
+          </button>
+          <button 
+            onclick={cancelAddCard}
+            style="padding: 0.5em 1em; background: #6c757d; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 0.9em;"
+          >
+            Cancel
+          </button>
+        </div>
+      </div>
+    {:else}
+      <button class="add-card-btn" data-testid="add-card" onclick={() => showAddCard = true}>
+        + Add a card
+      </button>
+    {/if}
   </div>
 </div>
 

@@ -1,23 +1,26 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { boardService } from './boardService';
-import { supabase } from './supabaseClient';
-import type { Board } from '../client/models/models';
+import { BoardService } from './boardService';
+import { InMemoryStorage } from './storage/InMemoryStorage';
+import type { Board } from '../models';
 
+let boardService: BoardService;
+let storage: InMemoryStorage;
 let testBoardId: number;
 
 beforeAll(async () => {
-  const board: Board = {
-    id: Date.now(),
-    title: 'Test Board',
-    lists: [],
-    members: [],
-  };
-  await boardService.updateBoard(board);
-  testBoardId = board.id;
+  // Create a fresh InMemoryStorage instance for testing
+  storage = new InMemoryStorage();
+  boardService = new BoardService(storage);
+  
+  // Create a new board instead of trying to update a non-existent one
+  const createdBoard = await boardService.createBoard('Test Board');
+  testBoardId = createdBoard.id;
 });
 
 afterAll(async () => {
-  await boardService.deleteBoard(testBoardId);
+  if (testBoardId) {
+    await boardService.deleteBoard(testBoardId);
+  }
 });
 
 describe('boardService', () => {
@@ -43,4 +46,19 @@ describe('boardService', () => {
       expect(updated?.title).toBe('Updated Test Board');
     }
   });
+
+    it('should add a list to a board', async () => {
+      const list = {
+        id: Date.now(),
+        name: 'Test List for Board',
+        position: 0,
+        boardId: testBoardId,
+        cards: []
+      };
+      await boardService.addList(testBoardId, list);
+      const { ListService } = await import('./listService');
+      const listService = new ListService(storage);
+      const lists = await listService.getLists(testBoardId);
+      expect(lists.some((l) => l.id === list.id)).toBe(true);
+    });
 });

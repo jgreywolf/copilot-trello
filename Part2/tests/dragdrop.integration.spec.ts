@@ -1,13 +1,52 @@
+// This is a Vitest file, not Playwright. Playwright will not run this file.
 import { describe, it, expect, beforeEach } from 'vitest';
-import { mockService } from '$lib/mockService';
-import type { Board, Card } from '$lib/models';
+import { InMemoryStorage } from '../lib/server/storage/InMemoryStorage';
+import { BoardService } from '../lib/server/boardService';
+import { ListService } from '../lib/server/listService';
+import { CardService } from '../lib/server/cardService';
+import type { Board, Card } from '../lib/models';
 
 describe('Drag and Drop Integration Tests', () => {
+  let storage: InMemoryStorage;
+  let boardService: BoardService;
+  let listService: ListService;
+  let cardService: CardService;
   let testBoard: Board;
+  let testBoardId: number;
 
-  beforeEach(() => {
-    // Get a fresh copy of the board for each test
-    testBoard = JSON.parse(JSON.stringify(mockService.getBoard(1)));
+  beforeEach(async () => {
+    // Create fresh services for each test
+    storage = new InMemoryStorage();
+    boardService = new BoardService(storage);
+    listService = new ListService(storage);
+    cardService = new CardService(storage);
+
+    // Create a test board with lists and cards
+    testBoard = await boardService.createBoard('Test Drag Drop Board');
+    testBoardId = testBoard.id;
+
+    // Create test lists
+    const list1 = await listService.addList(testBoardId, { name: 'To Do', position: 0 });
+    const list2 = await listService.addList(testBoardId, { name: 'In Progress', position: 1 });
+
+    // Create test cards in first list
+    await cardService.addCard(list1.id, {
+      title: 'Card 1',
+      description: 'First test card',
+      position: 0,
+      createdBy: { id: 1, username: 'testuser', email: 'test@example.com' },
+      createdAt: new Date()
+    });
+    await cardService.addCard(list1.id, {
+      title: 'Card 2', 
+      description: 'Second test card',
+      position: 1,
+      createdBy: { id: 1, username: 'testuser', email: 'test@example.com' },
+      createdAt: new Date()
+    });
+
+    // Get the updated board with lists and cards
+    testBoard = await boardService.getBoard(testBoardId) || testBoard;
   });
 
   describe('Card Movement Within List', () => {
@@ -82,22 +121,22 @@ describe('Drag and Drop Integration Tests', () => {
   });
 
   describe('Data Persistence', () => {
-    it('should persist board changes through updateBoard', () => {
+    it('should persist board changes through updateBoard', async () => {
       const originalTitle = testBoard.title;
       const newTitle = 'Updated Board Title';
       
       testBoard.title = newTitle;
-      mockService.updateBoard(testBoard);
+      await boardService.updateBoard(testBoard);
       
-      const updatedBoard = mockService.getBoard(testBoard.id);
+      const updatedBoard = await boardService.getBoard(testBoard.id);
       expect(updatedBoard?.title).toBe(newTitle);
       
       // Restore original title
       testBoard.title = originalTitle;
-      mockService.updateBoard(testBoard);
+      await boardService.updateBoard(testBoard);
     });
 
-    it('should persist card movements between lists', () => {
+    it('should persist card movements between lists', async () => {
       if (testBoard.lists.length < 2 || testBoard.lists[0].cards.length === 0) {
         throw new Error('Test requires at least 2 lists with cards');
       }
@@ -107,24 +146,23 @@ describe('Drag and Drop Integration Tests', () => {
       const cardToMove = sourceList.cards[0];
       const cardId = cardToMove.id;
 
-      // Move card between lists
-      sourceList.cards.splice(0, 1);
-      targetList.cards.unshift(cardToMove);
-      
-      // Update positions
-      targetList.cards.forEach((card, index) => {
-        card.position = index;
-      });
+      // Move card using the cardService
+      if (cardService.moveCard) {
+        await cardService.moveCard(cardId, targetList.id, 0);
+      } else {
+        // Fallback: update card with new listId and position
+        cardToMove.listId = targetList.id;
+        cardToMove.position = 0;
+        await cardService.updateCard(cardToMove);
+      }
 
-      // Persist changes
-      mockService.updateBoard(testBoard);
-
-      // Verify persistence
-      const persistedBoard = mockService.getBoard(testBoard.id);
-      const persistedCard = persistedBoard?.lists[1].cards.find(c => c.id === cardId);
+      // Verify persistence by getting fresh data
+      const persistedBoard = await boardService.getBoard(testBoard.id);
+      const persistedCard = persistedBoard?.lists[1].cards.find((c: Card) => c.id === cardId);
       
       expect(persistedCard).toBeDefined();
       expect(persistedCard?.position).toBe(0);
+      expect(persistedCard?.listId).toBe(targetList.id);
     });
   });
 

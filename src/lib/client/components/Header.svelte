@@ -1,27 +1,32 @@
 <script lang="ts">
 import { onMount } from 'svelte';
 import { goto } from '$app/navigation';
-  import { supabase } from '$lib/client/supabaseClient';
 
 let user = $state<any>(null);
 let loading = $state(false);
 
-onMount(async () => {
-  const { data } = await supabase.auth.getUser();
-  user = data.user;
-});
-
-supabase.auth.onAuthStateChange((_event, session) => {
-  user = session?.user || null;
-});
-
-function logout() {
-  loading = true;
-  supabase.auth.signOut().then(() => {
+async function fetchUser() {
+  try {
+    const res = await fetch('/api/auth/user');
+    if (res.ok) {
+      const data = await res.json();
+      user = data.user;
+    } else {
+      user = null;
+    }
+  } catch {
     user = null;
-    loading = false;
-    goto('/');
-  });
+  }
+}
+
+onMount(fetchUser);
+
+async function logout() {
+  loading = true;
+  await fetch('/api/auth/logout', { method: 'POST' });
+  user = null;
+  loading = false;
+  goto('/');
 }
 </script>
 

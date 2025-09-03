@@ -4,6 +4,15 @@ import { defineConfig } from 'vite';
 
 export default defineConfig({
 	plugins: [tailwindcss(), sveltekit()],
+	server: {
+		hmr: {
+			overlay: true
+		},
+		watch: {
+			usePolling: false
+		}
+	},
+	logLevel: 'info',
        test: {
 	       expect: { requireAssertions: true },
 	       setupFiles: ['./vitest-setup-env.ts'],

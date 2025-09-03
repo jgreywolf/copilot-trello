@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Card, User, Label } from '../models/models';
+  import type { Card, User, Label } from '../../models';
   import Modal from './Modal.svelte';
   // import { userService } from '../../server/userService';
   // import { cardService } from '../../server/cardService';
@@ -19,13 +19,25 @@
   let users = $state<User[]>([]);
   let labels = $state<Label[]>([]);
 
+
   $effect(() => {
-    // TODO: Replace with client-side API call or mock data
-    users = [
-      { id: 1, username: 'Demo User', email: 'demo@example.com' }
-    ];
-    // TODO: Implement getLabels in supabaseService if needed
-    // supabaseService.getLabels().then((result) => { labels = result; });
+    (async () => {
+      // Fetch users from REST API
+      try {
+        const res = await fetch('/api/users');
+        if (res.ok) {
+          users = await res.json();
+        }
+      } catch {}
+
+      // Fetch labels from REST API
+      try {
+        const res = await fetch('/api/labels');
+        if (res.ok) {
+          labels = await res.json();
+        }
+      } catch {}
+    })();
   });
 
   function isOverdue(dueDate?: Date): boolean {
@@ -57,17 +69,21 @@
     }
   }
 
-  function addComment() {
+  async function addComment() {
     const commentText = (document.getElementById('new-comment') as HTMLInputElement)?.value;
     if (commentText?.trim()) {
-      const newComment = {
-        id: Date.now(),
-        text: commentText.trim(),
-        createdAt: new Date(),
-        createdBy: users[0] // For now, use first user
-      };
-      editedCard.comments = [...editedCard.comments, newComment];
-      (document.getElementById('new-comment') as HTMLInputElement).value = '';
+      try {
+        const res = await fetch(`/api/cards/${card.id}/comments`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text: commentText.trim() })
+        });
+        if (res.ok) {
+          const newComment = await res.json();
+          editedCard.comments = [...editedCard.comments, newComment];
+          (document.getElementById('new-comment') as HTMLInputElement).value = '';
+        }
+      } catch {}
     }
   }
 </script>

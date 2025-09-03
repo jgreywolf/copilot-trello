@@ -1,40 +1,39 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { cardService } from './cardService';
-import { listService } from './listService';
-import { supabase } from './supabaseClient';
-import type { Card, List } from '../client/models/models';
+import { CardService } from './cardService';
+import { ListService } from './listService';
+import { InMemoryStorage } from './storage/InMemoryStorage';
+import type { Card, List } from '../models';
 
+let cardService: CardService;
+let listService: ListService;
 let testCardId: number;
 let testListId: number;
 
 describe('cardService', () => {
   beforeAll(async () => {
-    testListId = Date.now();
-    const list: List = {
-      id: testListId,
+    // Create a shared InMemoryStorage instance for testing
+    const storage = new InMemoryStorage();
+    cardService = new CardService(storage);
+    listService = new ListService(storage);
+    
+    // Create a test list first
+    const createdList = await listService.addList(1, { 
       name: 'Card List',
-      position: 0,
-      cards: []
-    };
-    await listService.updateList(list);
+      position: 0
+    });
+    testListId = createdList.id;
   });
 
   it('should create and fetch a card', async () => {
-    const card: Card = {
-      id: Date.now(),
+    const cardData = {
       title: 'Test Card',
       description: 'desc',
       createdBy: { id: 1, username: 'testuser', email: 'test@example.com' },
-      createdAt: new Date(),
-      dueDate: undefined,
-      position: 0,
-      archivedOn: undefined,
-      comments: [],
-      labels: [],
-      assignedTo: undefined
+      position: 0
     };
-    await cardService.updateCard(card);
-    testCardId = card.id;
+    const createdCard = await cardService.addCard(testListId, cardData);
+    testCardId = createdCard.id;
+    
     const cards = await cardService.getCards(testListId);
     expect(cards.some((c: Card) => c.id === testCardId)).toBe(true);
   });
@@ -52,7 +51,11 @@ describe('cardService', () => {
   });
 
   afterAll(async () => {
-    await supabase.from('cards').delete().eq('id', testCardId);
-    await supabase.from('lists').delete().eq('id', testListId);
+    if (testCardId) {
+      await cardService.deleteCard(testCardId);
+    }
+    if (testListId) {
+      await listService.deleteList(testListId);
+    }
   });
 });
